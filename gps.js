@@ -1,0 +1,18 @@
+'use strict';
+(function(){
+const start=document.getElementById('gpsToggle'),center=document.getElementById('gpsCenter'),follow=document.getElementById('gpsFollow'),status=document.getElementById('gpsStatus'),info=document.getElementById('gpsInfo');
+let watch=null,fix=null,dot=null,ring=null,staleTimer=null,generation=0;
+map.createPane('gpsAccuracy');map.getPane('gpsAccuracy').style.zIndex=410;map.getPane('gpsAccuracy').style.pointerEvents='none';
+map.createPane('gpsPosition');map.getPane('gpsPosition').style.zIndex=650;map.getPane('gpsPosition').style.pointerEvents='none';
+function message(s,kind=''){status.textContent=s;status.dataset.state=kind}
+function clearFix(){if(dot)dot.remove();if(ring)ring.remove();dot=ring=null;fix=null;center.disabled=true;info.textContent='';clearTimeout(staleTimer)}
+function centerGPS(){if(fix)map.setView([fix.latitude,fix.longitude],Math.max(map.getZoom(),16),{animate:false})}
+function paint(pos){const c=pos.coords;if(!Number.isFinite(c.latitude)||!Number.isFinite(c.longitude)||!Number.isFinite(c.accuracy)||c.accuracy<0)return;const first=!fix;fix=c;const p=[c.latitude,c.longitude];if(!ring)ring=L.circle(p,{pane:'gpsAccuracy',radius:c.accuracy,color:'#1769d2',weight:1.5,opacity:.7,fillColor:'#3478f6',fillOpacity:.13,interactive:false}).addTo(map);else ring.setLatLng(p).setRadius(c.accuracy);
+if(!dot)dot=L.circleMarker(p,{pane:'gpsPosition',radius:8,color:'white',weight:3,fillColor:'#1769ee',fillOpacity:1,interactive:false}).addTo(map);else dot.setLatLng(p);dot.setStyle({opacity:1,fillOpacity:1});ring.setStyle({opacity:.7,fillOpacity:.13});
+center.disabled=false;const age=Math.max(0,Date.now()-pos.timestamp);message(age>20000?'GPS · posição antiga':'GPS ativo',age>20000?'warn':'active');info.textContent='Precisão ± '+Math.round(c.accuracy)+' m · '+new Date(pos.timestamp).toLocaleTimeString('pt-PT');if(first||follow.checked){if(first)centerGPS();else map.panTo(p,{animate:false})}
+clearTimeout(staleTimer);staleTimer=setTimeout(()=>{if(dot)dot.setStyle({opacity:.55,fillOpacity:.45});if(ring)ring.setStyle({opacity:.3,fillOpacity:.05});message('GPS · sem posição recente','warn')},Math.max(0,20000-age));}
+function stop(msg='GPS desligado',kind=''){generation++;if(watch!==null)navigator.geolocation.clearWatch(watch);watch=null;clearFix();start.textContent='Ativar GPS';start.setAttribute('aria-pressed','false');follow.checked=false;follow.disabled=true;message(msg,kind)}
+function error(err){if(err.code===1){stop('Localização não autorizada. Verifica as permissões no iPhone.','warn');return}message(err.code===2?'GPS indisponível · a tentar novamente':'À espera de sinal GPS…','warn')}
+function begin(){if(!window.isSecureContext||!navigator.geolocation){message('GPS indisponível: requer HTTPS e geolocalização.','warn');return}clearFix();const token=++generation;start.textContent='Desligar GPS';start.setAttribute('aria-pressed','true');follow.disabled=false;follow.checked=true;message('A obter localização…','wait');try{watch=navigator.geolocation.watchPosition(p=>{if(token===generation)paint(p)},e=>{if(token===generation)error(e)},{enableHighAccuracy:true,maximumAge:3000,timeout:15000})}catch(e){stop('Não foi possível iniciar o GPS.','warn')}}
+start.onclick=()=>watch===null?begin():stop();center.onclick=()=>{if(fix)centerGPS()};follow.onchange=()=>{if(follow.checked&&fix)centerGPS()};map.on('dragstart',()=>{follow.checked=false});document.addEventListener('visibilitychange',()=>{if(!document.hidden&&watch!==null&&fix)message('GPS · a atualizar posição…','wait')});window.addEventListener('pagehide',()=>{if(watch!==null)stop()});
+})();
