@@ -47,7 +47,7 @@ function calculate(d,c,previous,heading,time){
  const ambiguous=near.some(p=>Math.abs(p.k-chosen.k)>.12&&Math.abs(p.off-chosen.off)<=tolerance);
  return {...chosen,nearestOff:best.off,ambiguous,time};
 }
-function clear(msg,off=null){offText(off,Number.isFinite(off));projection=null;bar.style.width='0%';$('navPct').textContent='—';for(const id of ['navDone','navLeft','navUp','navDown','navUpLeft','navDownLeft'])$(id).textContent='—';note.textContent=msg;drawProfile()}
+function clear(msg,off=null){offText(off,Number.isFinite(off));projection=null;bar.style.width='0%';$('navPct').textContent='—';for(const id of ['navDone','navLeft','navUp','navDown','navUpLeft','navDownLeft'])$(id).textContent='—';note.textContent=msg;window.wpNavPosition?.(null,null);drawProfile()}
 function update(){
  if(route!==current){route=current;routeKey=keyFor(current);last=current?restore():null;projection=null}
  if(!current||!lastFix||stale){clear(!current?'Seleciona um percurso.':stale&&lastFix?'Sem posição GPS recente.':'Ativa o GPS para calcular a progressão.');return}
@@ -61,7 +61,7 @@ function update(){
  $('navUp').textContent=current.complete?elevationText(p.up,'+'):'—';$('navDown').textContent=current.complete?elevationText(p.down,'−'):'—';
  $('navUpLeft').textContent=current.complete?elevationText(Math.max(0,current.up-p.up),'+'):'—';$('navDownLeft').textContent=current.complete?elevationText(Math.max(0,current.down-p.down),'−'):'—';
  note.textContent='Projeção no GPX · '+fmt(p.off,0)+' m até ao segmento'+(p.ambiguous?' · cruzamento/retorno: posição aproximada':'')+(p.off>Math.max(15,lastFix.accuracy)?' · fora do traçado':'')+'. Valores teóricos, não atividade registada.';
- drawProfile();
+ window.wpNavPosition?.(p,lastFix);drawProfile();
 }
 window.navFix=function(c,isStale=false,time=Date.now()){lastFix=c;stale=isStale||!c;if(!c){last=null;anchor=null;motion=null;route=null}else if(!isStale&&time>lastTime){motion=c.accuracy<=50?movement(c,time):null;lastTime=time}update()};
 window.navRouteChanged=update;
