@@ -47,12 +47,12 @@ function repaint(){
  // Keep the passage at the current position if within tolerance, otherwise prefer the next forward passage.
  const next=position?cs.find(c=>c.k>=position.k-tolerance):cs[0],dest=next||cs.at(-1);
  $('wpNavKm').textContent='km '+fmt(dest.k);
- for(const id of ['wpNavDistance','wpNavUp','wpNavDown'])$(id).textContent='—';
+ for(const id of ['wpNavDistance','wpNavUp','wpNavDown','wpNavStraight'])$(id).textContent='—';
  const extra=dest.off>5?' · WP a '+fmt(dest.off,0)+' m do trilho (não incluídos)':'';
  const ambiguity=cs.length>1?' · '+cs.length+' passagens possíveis'+(position?' (próxima no sentido GPX, ou última se atrás)':''):'';
  if(!position||!coords){note.textContent='Ativa o GPS para calcular'+extra+ambiguity+'.';return}
  const m=measure(current,position.k,dest.k),straight=dist({lat:coords.latitude,lon:coords.longitude},w)*1000;
- $('wpNavDistance').textContent=fmtD(m.distance);$('wpNavUp').textContent=m.valid?fmtE(m.up,'+'):'—';$('wpNavDown').textContent=m.valid?fmtE(m.down,'−'):'—';
+ $('wpNavStraight').textContent=fmtD(straight/1000);$('wpNavDistance').textContent=fmtD(m.distance);$('wpNavUp').textContent=m.valid?fmtE(m.up,'+'):'—';$('wpNavDown').textContent=m.valid?fmtE(m.down,'−'):'—';
  const arrived=straight<=Math.max(5,Math.min(15,coords.accuracy))&&m.distance<=tolerance;
  note.textContent=(arrived?'Chegada ao destino (aproximada)':dest.k<position.k-tolerance?'Destino atrás · regresso pelo GPX':'Destino à frente')+extra+ambiguity+(position.ambiguous?' · posição GPS ambígua':'')+(!m.valid?' · altitude incompleta':'')+(m.pieces.length>1?' · segmentos separados, ligações excluídas':'')+'.';
  interval={lo:Math.min(position.k,dest.k),hi:Math.max(position.k,dest.k),dest};
