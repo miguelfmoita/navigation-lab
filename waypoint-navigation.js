@@ -1,7 +1,7 @@
 'use strict';
 (function(){
 const select=$('wpNavSelect'),body=$('wpNavValues'),note=$('wpNavNote'),layer=L.layerGroup().addTo(map);
-let route=null,target='',position=null,coords=null,interval=null,passages=[];
+let route=null,target='',position=null,coords=null,interval=null,passages=[],pass='auto',passKey='';const passBox=$('wpNavPass'),passSelect=$('wpNavPassSelect');
 function candidates(d,w){
  const cos=Math.cos(w.lat*rad),all=[];
  for(const seg of d.segments)for(let i=1;i<seg.length;i++){
@@ -17,7 +17,7 @@ function candidates(d,w){
 }
 function syncRoute(){
  if(route===current)return;
- route=current;target='';position=null;interval=null;layer.clearLayers();
+ route=current;target='';pass='auto';passKey='';position=null;interval=null;layer.clearLayers();
  passages=current?current.wps.map(w=>candidates(current,w)):[];
  select.replaceChildren(el('option','Selecionar destino…'));
  select.firstElementChild.value='';
@@ -37,7 +37,7 @@ function measure(d,from,to){
  return {distance:hi-lo,up:to>=from?up:down,down:to>=from?down:up,valid,pieces};
 }
 function repaint(){
- syncRoute();layer.clearLayers();interval=null;body.hidden=!target;
+ syncRoute();layer.clearLayers();interval=null;body.hidden=!target;passBox.hidden=true;
  if(!target||!current){return}
  const endpoint=target==='A'||target==='B',w=endpoint?(target==='A'?current.pts[0]:current.pts.at(-1)):current.wps[Number(target)];
  if(!w)return;
@@ -45,16 +45,20 @@ function repaint(){
  if(!cs?.length){note.textContent='Sem projeção válida do destino.';return}
  const tolerance=position&&coords?Math.min(.015,Math.max(.003,coords.accuracy/1000)):.003;
  // Keep the passage at the current position if within tolerance, otherwise prefer the next forward passage.
- const next=position?cs.find(c=>c.k>=position.k-tolerance):cs[0],dest=next||cs.at(-1);
+ const next=position?cs.find(c=>c.k>=position.k-tolerance):cs[0];
+ const key=target+':'+cs.map(c=>c.k).join(',');
+ if(key!==passKey){passKey=key;passSelect.replaceChildren(el('option','Auto'));passSelect.firstElementChild.value='auto';cs.forEach((c,i)=>{const n=el('option',(i+1)+' · '+fmt(c.k)+' km');n.value=String(i);passSelect.append(n)});passSelect.value=pass}
+ passBox.hidden=cs.length<2;
+ const dest=pass!=='auto'&&cs[Number(pass)]?cs[Number(pass)]:next||cs.at(-1);
  $('wpNavKm').textContent='km '+fmt(dest.k);
  for(const id of ['wpNavDistance','wpNavUp','wpNavDown','wpNavStraight'])$(id).textContent='—';
  const extra=dest.off>5?' · WP a '+fmt(dest.off,0)+' m do trilho (não incluídos)':'';
- const ambiguity=cs.length>1?' · '+cs.length+' passagens possíveis'+(position?' (próxima no sentido GPX, ou última se atrás)':''):'';
+ const ambiguity='';
  if(!position||!coords){note.textContent='Ativa o GPS para calcular'+extra+ambiguity+'.';return}
  const m=measure(current,position.k,dest.k),straight=dist({lat:coords.latitude,lon:coords.longitude},w)*1000;
  $('wpNavStraight').textContent=fmtD(straight/1000);$('wpNavDistance').textContent=fmtD(m.distance);$('wpNavUp').textContent=m.valid?fmtE(m.up,'+'):'—';$('wpNavDown').textContent=m.valid?fmtE(m.down,'−'):'—';
  const arrived=straight<=Math.max(5,Math.min(15,coords.accuracy))&&m.distance<=tolerance;
- note.textContent=(arrived?'Chegada ao destino (aproximada)':dest.k<position.k-tolerance?'Destino atrás · regresso pelo GPX':'Destino à frente')+extra+ambiguity+(position.ambiguous?' · posição GPS ambígua':'')+(!m.valid?' · altitude incompleta':'')+(m.pieces.length>1?' · segmentos separados, ligações excluídas':'')+'.';
+ note.textContent=(arrived?'Chegada ao destino (aproximada)':dest.k<position.k-tolerance?'↓ Destino atrás':'↑ Destino à frente')+extra+ambiguity+(position.ambiguous?' · posição GPS ambígua':'')+(!m.valid?' · altitude incompleta':'')+(m.pieces.length>1?' · segmentos separados, ligações excluídas':'')+'.';
  interval={lo:Math.min(position.k,dest.k),hi:Math.max(position.k,dest.k),dest};
  if(!$('navEnable').checked)return;
  for(const part of m.pieces){L.polyline(part.map(xy),{color:'#fff',weight:8,interactive:false}).addTo(layer);L.polyline(part.map(xy),{color:'#1769ee',weight:4,dashArray:'8 5',interactive:false}).addTo(layer)}
@@ -62,9 +66,11 @@ function repaint(){
 }
 window.wpNavPosition=(p,c)=>{syncRoute();position=p;coords=c;repaint()};
 window.wpNavRoute=()=>{syncRoute();repaint()};
-window.wpNavSelect=(v)=>{syncRoute();target=String(v);select.value=target;if(select.value!==target){target='';select.value=''}if(target){$('navEnable').checked=true;$('navEnable').dispatchEvent(new Event('change'))}repaint();drawProfile()};
+window.wpNavSelect=(v)=>{syncRoute();if(target!==String(v)){pass='auto';passKey=''}target=String(v);select.value=target;if(select.value!==target){target='';select.value=''}if(target){$('navEnable').checked=true;$('navEnable').dispatchEvent(new Event('change'))}repaint();drawProfile()};
 select.onchange=()=>{const v=select.value;if(v!==''&&v!=='A'&&v!=='B'){selectWP(Number(v),false)}else{selected=-1;$('detail').textContent='';if(current)list();window.wpNavSelect(v)}};
 $('navEnable').addEventListener('change',()=>{repaint();drawProfile()});
 window.wpNavProfile=(ctx,x,y,h)=>{if(!interval||!$('navEnable').checked)return;ctx.save();ctx.fillStyle='#1769ee18';ctx.fillRect(x(interval.lo),12,x(interval.hi)-x(interval.lo),h-38);ctx.strokeStyle='#1769ee';ctx.setLineDash([6,3]);ctx.lineWidth=2;const xx=x(interval.dest.k);ctx.beginPath();ctx.moveTo(xx,12);ctx.lineTo(xx,h-26);ctx.stroke();ctx.restore()};
+passSelect.onchange=()=>{pass=passSelect.value;repaint();drawProfile()};
+window.wpPassages=(d,i)=>{syncRoute();return route===d?passages[i]:null};
 syncRoute();
 })();
